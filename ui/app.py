@@ -1,4 +1,5 @@
 import pygame
+from pathlib import Path
 from midi.device import MidiDevice
 from ui.fonts import load_fonts
 from ui.piano_view import PianoView
@@ -7,20 +8,26 @@ from ui.screens.chord_quiz_screen import ChordQuizScreen
 from ui.screens.scale_screen import ScaleScreen
 from ui import colors as C
 
-PIANO_HEIGHT = 200
-FPS          = 60
+PIANO_HEIGHT   = 200
+FPS            = 60
+DEFAULT_SIZE   = (1280, 720)
+_ICON          = Path(__file__).parent.parent / "assets" / "piano_icon.png"
 
 
 class App:
     def __init__(self) -> None:
         pygame.init()
+        # set_icon must come before set_mode to appear in the taskbar / titlebar
+        if _ICON.exists():
+            pygame.display.set_icon(pygame.image.load(str(_ICON)))
         pygame.display.set_caption("Piano Coach")
-        self._surface = pygame.display.set_mode((0, 0), pygame.FULLSCREEN)
+        self._surface = pygame.display.set_mode(DEFAULT_SIZE, pygame.RESIZABLE)
         self._clock   = pygame.time.Clock()
 
         fonts    = load_fonts()
         W, H     = self._surface.get_size()
-        piano    = PianoView(pygame.Rect(0, H - PIANO_HEIGHT, W, PIANO_HEIGHT))
+        self._piano = PianoView(pygame.Rect(0, H - PIANO_HEIGHT, W, PIANO_HEIGHT))
+        piano       = self._piano
 
         self._screens = {
             "menu":       MenuScreen(fonts),
@@ -63,6 +70,9 @@ class App:
                 if event.type == pygame.QUIT:
                     self._cleanup()
                     return
+                if event.type == pygame.WINDOWRESIZED:
+                    W, H = self._surface.get_size()
+                    self._piano.resize(pygame.Rect(0, H - PIANO_HEIGHT, W, PIANO_HEIGHT))
                 dest = self._screens[self._current].handle_event(event)
                 if dest == "quit":
                     self._cleanup()

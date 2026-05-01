@@ -13,6 +13,12 @@ class PianoView:
         self._black_keys: list[tuple[int, pygame.Rect]] = []
         self._build_layout()
 
+    def resize(self, rect: pygame.Rect) -> None:
+        self.rect = rect
+        self._white_keys.clear()
+        self._black_keys.clear()
+        self._build_layout()
+
     def _build_layout(self) -> None:
         white_count = sum(
             1 for m in range(_MIDI_LOW, _MIDI_HIGH + 1) if m % 12 in _WHITE_PCS
