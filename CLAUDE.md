@@ -1,0 +1,57 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+## Setup
+
+```bash
+python -m venv .venv
+source .venv/bin/activate
+pip install -e ".[dev]"          # installs runtime deps + pytest
+```
+
+Runtime deps: `python-rtmidi` (MIDI input), `pygame` (UI — not yet built).
+
+## Commands
+
+```bash
+pytest                           # run all tests
+pytest tests/test_theory.py -v  # run a single test file
+pytest -k test_detect_c_major   # run a single test by name
+```
+
+## Architecture
+
+The codebase is organized in strict layers — each layer only imports from layers below it.
+
+```
+UI (pygame)  →  exercises/  →  theory/  ←  midi/
+```
+
+**`midi/`** — hardware boundary. `MidiDevice` opens a port, fires a background callback that enqueues `NoteEvent` objects. The main loop calls `device.poll()` each frame to drain the queue. Nothing in this layer knows music theory.
+
+**`theory/`** — pure logic, no I/O, no state.
+- `notes.py` — MIDI number ↔ note name (`midi_to_note`, `name_to_pitch_class`). Handles both sharp and flat spellings; all functions accept pitch classes (int 0–11).
+- `chords.py` — `detect_chords(set[int]) → list[Chord]` tries every possible root against interval-set lookup. Inversion- and octave-agnostic because detection is done on `pitch % 12`. `Chord.pitch_classes()` returns the expected notes for quiz comparison.
+- `scales.py` — `Scale.notes_in_range(low, high)` returns ascending MIDI numbers; uses `(octave+1)*12 + root + interval` to correctly span octave boundaries.
+
+**`exercises/`** — one file per exercise type, all subclassing `base.Exercise`.
+- `base.py` — abstract interface: `start()`, `handle_note_event(event)`, `tick()` (time-based transitions), `get_state() → dict`.
+- `chord_quiz.py` — accumulates held notes; evaluates when `len(played_pitch_classes) >= len(target_pitch_classes)`; auto-advances after 1.5 s on correct via `tick()`.
+- `scale_practice.py` — sequential pitch-class matching; wrong note doesn't advance index.
+
+**`ui/`** — pygame rendering; no exercise logic lives here.
+- `colors.py` — single source for all colour constants.
+- `fonts.py` — `load_fonts()` returns a `Fonts` dataclass; call once after `pygame.init()`.
+- `piano_view.py` — `PianoView(rect)` pre-computes key rects for MIDI 21–108; `render(surface, key_colors)` accepts a `dict[pitch_class, RGB]` so screens control colouring.
+- `screens/menu.py` — keyboard (↑↓ Enter) and mouse navigation between exercises.
+- `screens/chord_quiz_screen.py` — renders chord name, note list ordered from root, piano with target/pressed/correct/wrong colouring.
+- `screens/scale_screen.py` — renders scale name, note-sequence boxes (done/current/future), piano with progress colouring; Space starts next scale when complete.
+- `app.py` — `App` owns the pygame window, `MidiDevice`, screen dict, and the 60-fps loop.
+
+## Key conventions
+
+- Chord/scale detection is pitch-class-based (mod 12) — inversions and doubled notes are transparent.
+- `prefer_flats=True` on any `notes.py` function switches to flat spellings.
+- Run tests to validate theory logic before wiring up hardware; the theory layer has no dependencies.
+- To launch the app: `python main.py` (MIDI device optional; a status label shows connection state).
