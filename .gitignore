@@ -5,3 +5,7 @@ __pycache__/
 .pytest_cache/
 dist/
 build/
+progress.json
+TODO.txt
+sheet_music/
+scores.json

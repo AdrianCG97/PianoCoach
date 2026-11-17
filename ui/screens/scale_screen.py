@@ -1,14 +1,15 @@
 import pygame
 from exercises.scale_practice import ScalePractice
-from theory.notes import name_to_pitch_class
 from ui import colors as C
 from ui.fonts import Fonts
 from ui.piano_view import PianoView
+from ui.screens.base import Screen
+from ui.widgets import blit_centered
 
 _BOX_W, _BOX_H, _BOX_GAP = 50, 44, 6
 
 
-class ScaleScreen:
+class ScaleScreen(Screen):
     def __init__(self, fonts: Fonts, piano: PianoView) -> None:
         self._fonts = fonts
         self._piano = piano
@@ -34,7 +35,7 @@ class ScaleScreen:
 
     def render(self, surface: pygame.Surface) -> None:
         state = self._exercise.get_state()
-        W, H = surface.get_size()
+        W, _H = surface.get_size()
         piano_top = self._piano.rect.top
 
         # ── Header ────────────────────────────────────────────────────────────
@@ -46,8 +47,8 @@ class ScaleScreen:
             return
 
         # ── Scale name ────────────────────────────────────────────────────────
-        name_surf = self._fonts.heading.render(state["scale_name"], True, C.TEXT)
-        surface.blit(name_surf, (W // 2 - name_surf.get_width() // 2, piano_top // 6))
+        blit_centered(surface, self._fonts.heading.render(state["scale_name"], True, C.TEXT),
+                      W // 2, piano_top // 6)
 
         # ── Note sequence boxes ───────────────────────────────────────────────
         _render_sequence(surface, self._fonts, state, W, piano_top)
@@ -56,17 +57,14 @@ class ScaleScreen:
         result = state["result"]
         fb_y = piano_top * 3 // 4
         if result == "complete":
-            fb = self._fonts.heading.render(
-                "✓  Complete!   Space → next scale", True, C.CORRECT)
-            surface.blit(fb, (W // 2 - fb.get_width() // 2, fb_y))
-            stats = self._fonts.body.render(
-                f"{state['correct']} correct   ·   {state['errors']} errors",
-                True, C.TEXT_DIM)
-            surface.blit(stats, (W // 2 - stats.get_width() // 2,
-                                 fb_y + fb.get_height() + 8))
+            bottom = blit_centered(surface, self._fonts.heading.render(
+                "✓  Complete!   Space → next scale", True, C.CORRECT), W // 2, fb_y)
+            blit_centered(surface, self._fonts.body.render(
+                f"{state['correct']} correct   ·   {state['errors']} errors", True, C.TEXT_DIM),
+                W // 2, bottom + 8)
         elif result == "wrong_note":
-            fb = self._fonts.body.render("✗  Wrong note — try again", True, C.WRONG)
-            surface.blit(fb, (W // 2 - fb.get_width() // 2, fb_y))
+            blit_centered(surface, self._fonts.body.render(
+                "✗  Wrong note — try again", True, C.WRONG), W // 2, fb_y)
 
         # ── Piano ─────────────────────────────────────────────────────────────
         self._piano.render(surface, _key_colors(state))
@@ -98,8 +96,7 @@ def _render_sequence(
         pygame.draw.rect(surface, bg, rect, border_radius=6)
         pygame.draw.rect(surface, C.KEY_BORDER, rect, 1, border_radius=6)
         txt = fonts.body.render(name, True, tc)
-        surface.blit(txt, (rect.centerx - txt.get_width() // 2,
-                           rect.centery - txt.get_height() // 2))
+        surface.blit(txt, txt.get_rect(center=rect.center))
 
         if i < n - 1:
             arrow = fonts.small.render("›", True, C.TEXT_DIM)

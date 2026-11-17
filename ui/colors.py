@@ -20,3 +20,13 @@ ACCENT       = (80,  120, 220)
 BUTTON       = (38,  48,  68)
 BUTTON_HOVER = (55,  70, 100)
 BUTTON_TEXT  = (220, 222, 230)
+
+GOLD         = (255, 220,  60)   # arcade score / progress
+OVERLAY      = (  0,   0,   0, 200)
+
+HEART_FULL   = (220,  50,  60)
+HEART_EMPTY  = ( 70,  28,  35)
+
+TIMER_GREEN  = ( 50, 200,  80)
+TIMER_YELLOW = (220, 200,  50)
+TIMER_RED    = (220,  50,  60)

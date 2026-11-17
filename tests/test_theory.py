@@ -1,6 +1,6 @@
 import pytest
 from theory.notes import midi_to_note, name_to_pitch_class, pitch_class_to_name
-from theory.chords import Chord, detect_chords
+from theory.chords import Chord, detect_chords, detect_inversion
 from theory.scales import Scale
 
 
@@ -97,3 +97,23 @@ class TestScales:
         assert min(notes) >= 21
         assert max(notes) <= 108
         assert notes == sorted(notes)
+
+
+# ── Inversions ─────────────────────────────────────────────────────────────────
+
+def test_bass_pitch_class_c_major():
+    c = Chord(0, 'maj')
+    assert [c.bass_pitch_class(i) for i in range(3)] == [0, 4, 7]
+
+
+def test_detect_inversion_by_lowest_note():
+    c = Chord(0, 'maj')
+    assert detect_inversion(c, {60, 64, 67}) == 0   # C E G
+    assert detect_inversion(c, {64, 67, 72}) == 1   # E G C
+    assert detect_inversion(c, {55, 60, 64}) == 2   # G C E
+    assert detect_inversion(c, {48, 64, 67, 72}) == 0  # low C doubled
+
+
+def test_detect_inversion_wrong_chord_is_none():
+    assert detect_inversion(Chord(0, 'maj'), {60, 63, 67}) is None
+    assert detect_inversion(Chord(0, 'maj'), set()) is None

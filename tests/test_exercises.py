@@ -1,9 +1,12 @@
 import time
 from unittest.mock import patch
+import pytest
 from midi.events import NoteEvent
 from theory.chords import Chord
 from theory.scales import Scale
 from exercises.chord_quiz import ChordQuiz, MAX_LIVES, _multiplier
+from exercises.chord_levels import (ChordLevels, INVERSION_LEVELS, chord_display_name,
+                                    chord_note_names)
 from exercises.scale_practice import ScalePractice
 
 
@@ -94,11 +97,44 @@ class TestChordQuiz:
         for p in [60, 64, 67]:
             quiz.handle_note_event(on(p))
         first_total = quiz.get_state()["total"]
+        for p in [60, 64, 67]:
+            quiz.handle_note_event(off(p))
         with patch("exercises.chord_quiz.time") as mock_time:
             mock_time.time.return_value = quiz._correct_at + 2.0
             quiz.tick()
         assert quiz.get_state()["total"]  == first_total + 1
         assert quiz.get_state()["result"] == "waiting"
+
+    def test_waits_for_all_keys_released_before_next_chord(self):
+        quiz = self._quiz_with(Chord(root=0, quality='maj'))
+        for p in [60, 64, 67]:
+            quiz.handle_note_event(on(p))
+        first_total = quiz.get_state()["total"]
+        with patch("exercises.chord_quiz.time") as mock_time:
+            mock_time.time.return_value = quiz._correct_at + 30.0   # long after the hold
+            quiz.tick()
+            s = quiz.get_state()
+            assert s["result"] == "correct" and s["total"] == first_total
+            assert s["awaiting_release"]
+            quiz.handle_note_event(off(60))
+            quiz.handle_note_event(off(64))
+            quiz.tick()
+            assert quiz.get_state()["result"] == "correct"   # G still held
+            quiz.handle_note_event(off(67))
+            quiz.tick()
+        assert quiz.get_state()["total"] == first_total + 1
+
+    def test_quick_release_still_shows_feedback_for_minimum_time(self):
+        quiz = self._quiz_with(Chord(root=0, quality='maj'))
+        for p in [60, 64, 67]:
+            quiz.handle_note_event(on(p))
+        for p in [60, 64, 67]:
+            quiz.handle_note_event(off(p))
+        with patch("exercises.chord_quiz.time") as mock_time:
+            mock_time.time.return_value = quiz._correct_at + 0.5
+            quiz.tick()
+            assert quiz.get_state()["result"] == "correct"
+            assert not quiz.get_state()["awaiting_release"]
 
     def test_quality_filter(self):
         quiz = ChordQuiz(qualities=["maj", "min"])
@@ -354,3 +390,110 @@ class TestScalePractice:
         for _ in range(10):
             sp.start()
             assert sp.get_state()["scale"].name in ("major", "natural_minor")
+
+
+# ── ChordLevels inversions ─────────────────────────────────────────────────────
+
+class TestChordLevelsInversions:
+    def _levels_with(self, chord: Chord, inversion: int, level_idx: int = 0) -> ChordLevels:
+        ex = ChordLevels(level_idx, inversion)
+        ex.start()
+        ex._target = chord
+        return ex
+
+    def test_correct_inversion_passes(self):
+        ex = self._levels_with(Chord(0, 'maj'), 1)
+        for p in (64, 67, 72):   # E G C
+            ex.handle_note_event(on(p))
+        assert ex.get_state()["result"] == "correct"
+
+    def test_root_position_fails_in_inversion_mode(self):
+        ex = self._levels_with(Chord(0, 'maj'), 1)
+        for p in (60, 64, 67):   # C E G
+            ex.handle_note_event(on(p))
+        s = ex.get_state()
+        assert s["result"] == "wrong_inversion"
+        assert s["lives"] == 2
+
+    def test_root_position_is_default(self):
+        assert ChordLevels(0).inversion == 0
+
+    def test_seventh_chords_require_root_position(self):
+        ex = self._levels_with(Chord(7, 'dom7'), 0, level_idx=8)
+        for p in (59, 62, 65, 67):   # B D F G — G7 1st inversion
+            ex.handle_note_event(on(p))
+        assert ex.get_state()["result"] == "wrong_inversion"
+        ex = self._levels_with(Chord(7, 'dom7'), 0, level_idx=8)
+        for p in (55, 59, 62, 65):   # G B D F
+            ex.handle_note_event(on(p))
+        assert ex.get_state()["result"] == "correct"
+
+    def test_root_mode_requires_root_in_bass(self):
+        ex = self._levels_with(Chord(9, 'min'), 0)
+        for p in (60, 64, 69):   # C E A — Am 1st inversion
+            ex.handle_note_event(on(p))
+        assert ex.get_state()["result"] == "wrong_inversion"
+
+    def test_only_triad_levels_allow_inversions(self):
+        assert INVERSION_LEVELS == list(range(8))
+        ChordLevels(7, 2)
+        ChordLevels(22, 0)
+        for inv in (1, 2):
+            with pytest.raises(ValueError):
+                ChordLevels(8, inv)
+
+    def test_hand_defaults_to_right_and_is_reported(self):
+        assert ChordLevels(0).hand == "right"
+        s = ChordLevels(0, 1, "left").get_state()
+        assert (s["hand"], s["hand_name"]) == ("left", "Left Hand")
+        with pytest.raises(ValueError):
+            ChordLevels(0, 0, "both")
+
+    def test_hand_does_not_change_note_checking(self):
+        # Honor system: any octave is accepted for either hand
+        ex = ChordLevels(0, 1, "left")
+        ex.start()
+        ex._target = Chord(0, 'maj')
+        for p in (76, 79, 84):   # E5 G5 C6 — high up, still fine for "left"
+            ex.handle_note_event(on(p))
+        assert ex.get_state()["result"] == "correct"
+
+    def test_levels_wait_for_release_after_correct_and_wrong(self):
+        ex = self._levels_with(Chord(0, 'maj'), 0)
+        for p in (60, 64, 67):
+            ex.handle_note_event(on(p))
+        assert ex.get_state()["result"] == "correct"
+        with patch("exercises.chord_levels.time") as mock_time:
+            mock_time.time.return_value = ex._correct_at + 30.0
+            ex.tick()
+            assert ex.get_state()["result"] == "correct"
+            assert ex.get_state()["awaiting_release"]
+            for p in (60, 64, 67):
+                ex.handle_note_event(off(p))
+            ex.tick()
+            assert ex.get_state()["result"] == "waiting"
+
+        ex = self._levels_with(Chord(0, 'maj'), 0)
+        ex.handle_note_event(on(61))   # wrong note
+        assert ex.get_state()["result"] == "wrong"
+        with patch("exercises.chord_levels.time") as mock_time:
+            mock_time.time.return_value = ex._feedback_at + 30.0
+            ex.tick()
+            assert ex.get_state()["result"] == "wrong"
+            ex.handle_note_event(off(61))
+            ex.tick()
+            assert ex.get_state()["result"] == "waiting"
+
+    def test_prompt_does_not_reveal_bass_note(self):
+        ex = self._levels_with(Chord(0, 'maj'), 1)
+        assert ex.get_state()["target_name"] == "C"
+        ex = self._levels_with(Chord(9, 'min'), 2)
+        assert ex.get_state()["target_name"] == "Am"
+
+    def test_note_names_match_compact_spelling(self):
+        # Used for the "Put X in the bass" hint and the post-answer note list
+        assert chord_display_name(Chord(3, 'min')) == "Ebm"
+        assert chord_note_names(Chord(3, 'min')) == ["Eb", "Gb", "Bb"]
+        assert chord_note_names(Chord(1, 'min')) == ["C#", "E", "G#"]
+        assert chord_note_names(Chord(8, 'min')) == ["G#", "B", "D#"]
+        assert chord_note_names(Chord(6, 'maj')) == ["F#", "A#", "C#"]

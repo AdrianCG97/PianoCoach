@@ -1,14 +1,17 @@
 import pygame
 from ui import colors as C
 from ui.fonts import Fonts
+from ui.screens.base import Screen
+from ui.widgets import blit_centered
 
 _ITEMS = [
-    ("chord_quiz", "Chord Quiz"),
-    ("scale",      "Scale Practice"),
+    ("chord_quiz",   "Chord Quiz"),
+    ("scale",        "Scale Practice"),
+    ("level_select", "Chord Levels"),
 ]
 
 
-class MenuScreen:
+class MenuScreen(Screen):
     def __init__(self, fonts: Fonts) -> None:
         self._fonts = fonts
         self._selected = 0
@@ -40,18 +43,14 @@ class MenuScreen:
                     self._selected = i
         return None
 
-    def update(self, _note_events) -> str | None:
-        return None
-
     def render(self, surface: pygame.Surface) -> None:
         W, H = surface.get_size()
         self._button_rects = []
 
-        title = self._fonts.title.render("Piano Coach", True, C.TEXT)
-        surface.blit(title, (W // 2 - title.get_width() // 2, H // 5))
-
-        sub = self._fonts.body.render("Choose an exercise", True, C.TEXT_DIM)
-        surface.blit(sub, (W // 2 - sub.get_width() // 2, H // 5 + title.get_height() + 12))
+        bottom = blit_centered(surface, self._fonts.title.render("Piano Coach", True, C.TEXT),
+                               W // 2, H // 5)
+        blit_centered(surface, self._fonts.body.render("Choose an exercise", True, C.TEXT_DIM),
+                      W // 2, bottom + 12)
 
         bw, bh, gap = 320, 60, 16
         start_y = H // 2 - (len(_ITEMS) * (bh + gap)) // 2
@@ -63,8 +62,7 @@ class MenuScreen:
             if i == self._selected:
                 pygame.draw.rect(surface, C.ACCENT, rect, 2, border_radius=10)
             text = self._fonts.heading.render(label, True, C.BUTTON_TEXT)
-            surface.blit(text, (rect.centerx - text.get_width() // 2,
-                                rect.centery - text.get_height() // 2))
+            surface.blit(text, text.get_rect(center=rect.center))
 
         # Quit button — smaller, sits below the exercise buttons
         qw, qh = 140, 44
@@ -74,9 +72,7 @@ class MenuScreen:
         pygame.draw.rect(surface, C.BUTTON, self._quit_rect, border_radius=10)
         pygame.draw.rect(surface, C.KEY_BORDER, self._quit_rect, 1, border_radius=10)
         quit_text = self._fonts.body.render("Quit", True, C.TEXT_DIM)
-        surface.blit(quit_text, (self._quit_rect.centerx - quit_text.get_width() // 2,
-                                 self._quit_rect.centery - quit_text.get_height() // 2))
+        surface.blit(quit_text, quit_text.get_rect(center=self._quit_rect.center))
 
-        hint = self._fonts.small.render("↑↓  Navigate    Enter  Select    Esc  Quit",
-                                        True, C.TEXT_DIM)
-        surface.blit(hint, (W // 2 - hint.get_width() // 2, H - 36))
+        blit_centered(surface, self._fonts.small.render(
+            "↑↓  Navigate    Enter  Select    Esc  Quit", True, C.TEXT_DIM), W // 2, H - 36)
