@@ -30,3 +30,6 @@ HEART_EMPTY  = ( 70,  28,  35)
 TIMER_GREEN  = ( 50, 200,  80)
 TIMER_YELLOW = (220, 200,  50)
 TIMER_RED    = (220,  50,  60)
+
+STAFF_LINE   = (120, 125, 142)   # sight-reading staff lines, clefs and bar lines
+PLAY_LINE    = ( 80, 120, 220,  45)   # translucent band where the next notes are played

@@ -4,7 +4,7 @@ import pygame
 from pathlib import Path
 from appenv import is_android
 from midi import open_device
-from storage import Progress
+from storage import Progress, SightReadingProgress
 from ui import colors as C
 from ui.fonts import load_fonts
 from ui.piano_view import PianoView
@@ -15,6 +15,8 @@ from ui.screens.chord_quiz_screen import ChordQuizScreen
 from ui.screens.scale_screen import ScaleScreen
 from ui.screens.level_select_screen import LevelSelectScreen
 from ui.screens.chord_levels_screen import ChordLevelsScreen
+from ui.screens.sight_select_screen import SightSelectScreen
+from ui.screens.sight_reading_screen import SightReadingScreen
 
 PIANO_HEIGHT = 200
 FPS          = 60
@@ -45,12 +47,16 @@ class App:
 
         progress     = Progress()
         chord_levels = ChordLevelsScreen(self._fonts, self._piano, progress)
+        sight_progress = SightReadingProgress()
+        sight_reading  = SightReadingScreen(self._fonts, self._piano, sight_progress)
         self._screens: dict[str, Screen] = {
             "menu":         MenuScreen(self._fonts),
             "chord_quiz":   ChordQuizScreen(self._fonts, self._piano),
             "scale":        ScaleScreen(self._fonts, self._piano),
             "level_select": LevelSelectScreen(self._fonts, progress, chord_levels.set_level),
             "chord_levels": chord_levels,
+            "sight_select": SightSelectScreen(self._fonts, sight_progress, sight_reading.set_level),
+            "sight_reading": sight_reading,
         }
         self._current = "menu"
 

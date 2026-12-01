@@ -6,6 +6,8 @@ from ui.scale import px
 _FONT_DIR = Path(__file__).resolve().parent.parent / "assets" / "fonts"
 _REGULAR  = str(_FONT_DIR / "FreeSans.ttf")
 _BOLD     = str(_FONT_DIR / "FreeSansBold.ttf")
+MUSIC     = str(_FONT_DIR / "NotoMusic-Regular.ttf")   # clefs, noteheads, accidentals, rests
+BOLD      = _BOLD
 
 
 @dataclass

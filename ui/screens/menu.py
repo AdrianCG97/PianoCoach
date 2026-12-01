@@ -9,6 +9,7 @@ _ITEMS = [
     ("chord_quiz",   "Chord Quiz"),
     ("scale",        "Scale Practice"),
     ("level_select", "Chord Levels"),
+    ("sight_select", "Sight Reading"),
 ]
 
 

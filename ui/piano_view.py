@@ -55,13 +55,17 @@ class PianoView:
         self,
         surface: pygame.Surface,
         key_colors: dict[int, tuple] | None = None,
+        midi_colors: dict[int, tuple] | None = None,
     ) -> None:
+        """key_colors colours every octave of a pitch class; midi_colors colours
+        single keys (by MIDI number) and takes priority."""
         kc = key_colors or {}
+        mc = midi_colors or {}
         for midi, rect in self._white_keys:
-            pygame.draw.rect(surface, kc.get(midi % 12, C.WHITE_KEY), rect)
+            pygame.draw.rect(surface, mc.get(midi, kc.get(midi % 12, C.WHITE_KEY)), rect)
             pygame.draw.rect(surface, C.KEY_BORDER, rect, px(1))
         for midi, rect in self._black_keys:
-            pygame.draw.rect(surface, kc.get(midi % 12, C.BLACK_KEY), rect)
+            pygame.draw.rect(surface, mc.get(midi, kc.get(midi % 12, C.BLACK_KEY)), rect)
             pygame.draw.rect(surface, C.KEY_BORDER, rect, px(1))
 
     def key_at(self, pos: tuple[int, int]) -> int | None:
