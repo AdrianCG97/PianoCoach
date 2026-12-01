@@ -1,5 +1,6 @@
 import pygame
 from ui import colors as C
+from ui.scale import px
 
 _WHITE_PCS = frozenset([0, 2, 4, 5, 7, 9, 11])
 _MIDI_LOW  = 21   # A0
@@ -58,10 +59,10 @@ class PianoView:
         kc = key_colors or {}
         for midi, rect in self._white_keys:
             pygame.draw.rect(surface, kc.get(midi % 12, C.WHITE_KEY), rect)
-            pygame.draw.rect(surface, C.KEY_BORDER, rect, 1)
+            pygame.draw.rect(surface, C.KEY_BORDER, rect, px(1))
         for midi, rect in self._black_keys:
             pygame.draw.rect(surface, kc.get(midi % 12, C.BLACK_KEY), rect)
-            pygame.draw.rect(surface, C.KEY_BORDER, rect, 1)
+            pygame.draw.rect(surface, C.KEY_BORDER, rect, px(1))
 
     def key_at(self, pos: tuple[int, int]) -> int | None:
         """Return MIDI number of key at pixel position (black keys take priority)."""

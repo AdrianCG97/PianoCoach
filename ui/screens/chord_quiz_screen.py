@@ -6,9 +6,11 @@ from storage import load_high_score, save_high_score
 from ui import colors as C
 from ui.fonts import Fonts
 from ui.piano_view import PianoView
+from ui.scale import px
 from ui.screens.base import Screen
-from ui.widgets import (HEART_H, ScreenShake, blit_centered, chord_key_colors, draw_hearts,
-                        draw_overlay, draw_timer_bar, lerp_color)
+from ui.widgets import (BACK_H, HEART_H, ScreenShake, blit_centered, chord_key_colors,
+                        draw_back_button, draw_hearts, draw_overlay, draw_timer_bar, is_tap,
+                        lerp_color)
 
 # ── Difficulty config ─────────────────────────────────────────────────────────
 
@@ -28,8 +30,8 @@ _DIFF_KEYS = list(_DIFFICULTIES)
 
 # ── Misc constants ────────────────────────────────────────────────────────────
 
-_BTN_W, _BTN_H, _BTN_GAP = 118, 30, 6
-_CB_SIZE    = 20
+_BTN_W, _BTN_H, _BTN_GAP = px(118), px(30), px(6)
+_CB_SIZE    = px(20)
 _POPUP_DUR  = 1.4
 
 _FEEDBACK = {
@@ -71,12 +73,15 @@ class ChordQuizScreen(Screen):
         self._popup_text  = ""
 
     def handle_event(self, event: pygame.event.Event) -> str | None:
-        if event.type == pygame.KEYDOWN:
-            if event.key == pygame.K_ESCAPE:
-                return "menu"
-            if event.key == pygame.K_SPACE and self._exercise.get_state()["game_over"]:
+        if self.tapped_back(event):
+            return "menu"
+        if event.type == pygame.KEYDOWN and event.key == pygame.K_ESCAPE:
+            return "menu"
+        if self._exercise.get_state()["game_over"]:
+            if is_tap(event) or (event.type == pygame.KEYDOWN and event.key == pygame.K_SPACE):
                 self.on_enter()
-        if event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
+            return None
+        if is_tap(event):
             for name, rect in zip(_DIFF_KEYS, self._diff_rects):
                 if rect.collidepoint(event.pos):
                     if name != self._difficulty:
@@ -119,32 +124,34 @@ class ChordQuizScreen(Screen):
         self._shake.render(surface, lambda s: self._draw_frame(s, state))
         if state["game_over"]:
             self._draw_game_over(surface, state)
+        self._back_rect = draw_back_button(surface, self._fonts.body,
+                                           px(12), self._piano.rect.top - BACK_H - px(8))
 
     def _draw_frame(self, surface: pygame.Surface, state: dict) -> None:
         W, _H     = surface.get_size()
         cx        = W // 2
         piano_top = self._piano.rect.top
-        top_y     = 14
+        top_y     = px(14)
 
         # ── Hearts ────────────────────────────────────────────────────────────
-        draw_hearts(surface, 20, top_y, state["lives"], MAX_LIVES)
+        draw_hearts(surface, px(20), top_y, state["lives"], MAX_LIVES)
 
         # ── Arcade score ──────────────────────────────────────────────────────
         score_surf = self._fonts.heading.render(_fmt_score(state["score"]), True, C.GOLD)
-        surface.blit(score_surf, (W - score_surf.get_width() - 20, top_y))
+        surface.blit(score_surf, (W - score_surf.get_width() - px(20), top_y))
         if self._high_score > 0:
             hi_surf = self._fonts.small.render(
                 f"BEST  {_fmt_score(self._high_score)}", True, C.TEXT_DIM)
-            surface.blit(hi_surf, (W - hi_surf.get_width() - 20,
-                                   top_y + score_surf.get_height() + 2))
+            surface.blit(hi_surf, (W - hi_surf.get_width() - px(20),
+                                   top_y + score_surf.get_height() + px(2)))
 
         # ── Streak badge ──────────────────────────────────────────────────────
         if state["streak"] >= 3:
             badge = self._fonts.body.render(f"STREAK  ×{state['multiplier']}!", True, C.GOLD)
-            blit_centered(surface, badge, cx, top_y + 4)
+            blit_centered(surface, badge, cx, top_y + px(4))
 
         # ── Controls row ──────────────────────────────────────────────────────
-        ctrl_y = HEART_H + 24
+        ctrl_y = HEART_H + px(24)
         self._render_difficulty(surface, W, ctrl_y)
         self._render_hints_toggle(surface, W, ctrl_y)
 
@@ -152,14 +159,14 @@ class ChordQuizScreen(Screen):
         if state["target"] and not state["game_over"]:
             prompt_y = piano_top // 3
             label = self._fonts.body.render("Play:", True, C.TEXT_DIM)
-            blit_centered(surface, label, cx, prompt_y - label.get_height() - 6)
+            blit_centered(surface, label, cx, prompt_y - label.get_height() - px(6))
             bottom = blit_centered(surface, self._fonts.title.render(state["target_name"], True, C.TEXT),
                                    cx, prompt_y)
             if self._show_hints:
                 notes = self._fonts.body.render(
                     "  –  ".join(state["target"].note_names()), True, C.TEXT_DIM)
-                bottom = blit_centered(surface, notes, cx, bottom + 8)
-            draw_timer_bar(surface, cx, bottom + 18, state["time_fraction"])
+                bottom = blit_centered(surface, notes, cx, bottom + px(8))
+            draw_timer_bar(surface, cx, bottom + px(18), state["time_fraction"])
 
         # ── Result feedback ───────────────────────────────────────────────────
         fb_y = piano_top * 2 // 3
@@ -173,12 +180,12 @@ class ChordQuizScreen(Screen):
             t   = elapsed / _POPUP_DUR
             pop = self._fonts.heading.render(self._popup_text, True,
                                              lerp_color(C.GOLD, C.TEXT_DIM, t))
-            blit_centered(surface, pop, cx, fb_y - 50 - int(t * 55))
+            blit_centered(surface, pop, cx, fb_y - px(50) - px(t * 55))
 
         # ── Waiting for keys to be released ───────────────────────────────────
         if state["awaiting_release"] and not state["game_over"]:
             blit_centered(surface, self._fonts.small.render(
-                "Release all keys for the next chord", True, C.TEXT_DIM), cx, piano_top - 50)
+                "Release all keys for the next chord", True, C.TEXT_DIM), cx, piano_top - px(50))
 
         # ── Piano ─────────────────────────────────────────────────────────────
         if state["game_over"]:
@@ -194,11 +201,11 @@ class ChordQuizScreen(Screen):
         draw_overlay(surface)
         y = blit_centered(surface, self._fonts.title.render("GAME  OVER", True, C.WRONG), cx, H // 5)
         y = blit_centered(surface, self._fonts.heading.render(
-            f"Score      {_fmt_score(state['score'])}", True, C.GOLD), cx, y + 30)
+            f"Score      {_fmt_score(state['score'])}", True, C.GOLD), cx, y + px(30))
         blit_centered(surface, self._fonts.body.render(
-            f"Best       {_fmt_score(self._high_score)}", True, C.TEXT_DIM), cx, y + 12)
+            f"Best       {_fmt_score(self._high_score)}", True, C.TEXT_DIM), cx, y + px(12))
         blit_centered(surface, self._fonts.body.render(
-            "Space  →  Play Again        Esc  →  Menu", True, C.TEXT_DIM), cx, H * 2 // 3)
+            "Tap or Space  →  Play Again        Back  →  Menu", True, C.TEXT_DIM), cx, H * 2 // 3)
 
     # ── Controls ──────────────────────────────────────────────────────────────
 
@@ -210,24 +217,24 @@ class ChordQuizScreen(Screen):
             rect = pygame.Rect(sx + i * (_BTN_W + _BTN_GAP), y, _BTN_W, _BTN_H)
             self._diff_rects.append(rect)
             active = name == self._difficulty
-            pygame.draw.rect(surface, C.ACCENT if active else C.BUTTON, rect, border_radius=6)
+            pygame.draw.rect(surface, C.ACCENT if active else C.BUTTON, rect, border_radius=px(6))
             if not active:
-                pygame.draw.rect(surface, C.KEY_BORDER, rect, 1, border_radius=6)
+                pygame.draw.rect(surface, C.KEY_BORDER, rect, px(1), border_radius=px(6))
             txt = self._fonts.small.render(name, True, C.TEXT if active else C.TEXT_DIM)
             surface.blit(txt, txt.get_rect(center=rect.center))
 
     def _render_hints_toggle(self, surface: pygame.Surface, W: int, y: int) -> None:
         label   = self._fonts.small.render("Show hints", True, C.TEXT_DIM)
-        total_w = _CB_SIZE + 6 + label.get_width()
-        sx      = W - total_w - 20
+        total_w = _CB_SIZE + px(6) + label.get_width()
+        sx      = W - total_w - px(20)
         cb_y    = y + (_BTN_H - _CB_SIZE) // 2
         self._hint_rect = pygame.Rect(sx, cb_y, _CB_SIZE, _CB_SIZE)
         if self._show_hints:
-            pygame.draw.rect(surface, C.ACCENT, self._hint_rect, border_radius=4)
+            pygame.draw.rect(surface, C.ACCENT, self._hint_rect, border_radius=px(4))
             tick = self._fonts.small.render("✓", True, (255, 255, 255))
             surface.blit(tick, tick.get_rect(center=self._hint_rect.center))
         else:
-            pygame.draw.rect(surface, C.BUTTON, self._hint_rect, border_radius=4)
-            pygame.draw.rect(surface, C.KEY_BORDER, self._hint_rect, 1, border_radius=4)
-        surface.blit(label, (sx + _CB_SIZE + 6,
+            pygame.draw.rect(surface, C.BUTTON, self._hint_rect, border_radius=px(4))
+            pygame.draw.rect(surface, C.KEY_BORDER, self._hint_rect, px(1), border_radius=px(4))
+        surface.blit(label, (sx + _CB_SIZE + px(6),
                              cb_y + _CB_SIZE // 2 - label.get_height() // 2))

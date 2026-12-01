@@ -4,9 +4,10 @@ from storage import Progress
 from ui import colors as C
 from ui.fonts import Fonts
 from ui.piano_view import PianoView
+from ui.scale import px
 from ui.screens.base import Screen
-from ui.widgets import (ScreenShake, blit_centered, chord_key_colors, draw_hearts,
-                        draw_overlay, draw_timer_bar)
+from ui.widgets import (BACK_H, ScreenShake, blit_centered, chord_key_colors, draw_back_button,
+                        draw_hearts, draw_overlay, draw_timer_bar, is_tap)
 
 _FEEDBACK = {
     "correct":         ("Correct!",         C.CORRECT),
@@ -56,11 +57,12 @@ class ChordLevelsScreen(Screen):
         self._shake.reset()
 
     def handle_event(self, event: pygame.event.Event) -> str | None:
-        if event.type != pygame.KEYDOWN:
-            return None
-        if event.key == pygame.K_ESCAPE:
+        if self.tapped_back(event):
             return "level_select"
-        if event.key in (pygame.K_SPACE, pygame.K_RETURN):
+        if event.type == pygame.KEYDOWN and event.key == pygame.K_ESCAPE:
+            return "level_select"
+        if is_tap(event) or (event.type == pygame.KEYDOWN
+                             and event.key in (pygame.K_SPACE, pygame.K_RETURN)):
             state = self._exercise.get_state()
             if state["level_complete"]:
                 return "level_select"
@@ -91,32 +93,34 @@ class ChordLevelsScreen(Screen):
                                    self._fonts.heading.render(
                                        f"{state['total_correct']} / {state['total_required']} correct",
                                        True, C.GOLD),
-                                   "Space  →  Next Level        Esc  →  Level Select")
+                                   "Tap or Space  →  Next Level        Back  →  Level Select")
         elif state["game_over"]:
             stats = self._draw_end_overlay(surface, state, "Level Failed", C.WRONG,
                                            self._fonts.body.render(
                                                f"Progress: {state['total_correct']} / {state['total_required']} correct",
                                                True, C.TEXT_DIM),
-                                           "Space  →  Try Again        Esc  →  Level Select")
+                                           "Tap or Space  →  Try Again        Back  →  Level Select")
             # The mistake that ended the level — show what should have been played
             answer = self._fonts.body.render(
                 f"{state['target_name']} ({state['inversion_name']}):  {_notes_from_bass(state)}",
                 True, C.TEXT)
-            blit_centered(surface, answer, surface.get_width() // 2, stats + 16)
+            blit_centered(surface, answer, surface.get_width() // 2, stats + px(16))
+        self._back_rect = draw_back_button(surface, self._fonts.body,
+                                           px(12), self._piano.rect.top - BACK_H - px(8))
 
     def _draw_frame(self, surface: pygame.Surface, state: dict) -> None:
         W, _H     = surface.get_size()
         cx        = W // 2
         piano_top = self._piano.rect.top
-        top_y     = 14
+        top_y     = px(14)
 
         # ── Header: lives · level title · progress ────────────────────────────
-        draw_hearts(surface, 20, top_y, state["lives"], MAX_LIVES)
+        draw_hearts(surface, px(20), top_y, state["lives"], MAX_LIVES)
         blit_centered(surface, self._fonts.body.render(_level_label(state), True, C.TEXT_DIM),
-                      cx, top_y + 4)
+                      cx, top_y + px(4))
         prog = self._fonts.body.render(
             f"{state['total_correct']} / {state['total_required']}", True, C.GOLD)
-        surface.blit(prog, (W - prog.get_width() - 20, top_y + 4))
+        surface.blit(prog, (W - prog.get_width() - px(20), top_y + px(4)))
 
         if state["game_over"] or state["level_complete"]:
             self._piano.render(surface)
@@ -125,10 +129,10 @@ class ChordLevelsScreen(Screen):
         # ── Chord prompt + timer ──────────────────────────────────────────────
         prompt_y = piano_top // 3
         label = self._fonts.body.render(_prompt_label(state), True, C.TEXT_DIM)
-        blit_centered(surface, label, cx, prompt_y - label.get_height() - 6)
+        blit_centered(surface, label, cx, prompt_y - label.get_height() - px(6))
         bottom = blit_centered(surface, self._fonts.title.render(state["target_name"], True, C.TEXT),
                                cx, prompt_y)
-        draw_timer_bar(surface, cx, bottom + 18, state["time_fraction"])
+        draw_timer_bar(surface, cx, bottom + px(18), state["time_fraction"])
 
         # ── Result feedback ───────────────────────────────────────────────────
         result = state["result"]
@@ -138,16 +142,16 @@ class ChordLevelsScreen(Screen):
                                    cx, piano_top * 2 // 3)
             # Always show the right notes — as confirmation, or as the answer after a mistake
             bottom = blit_centered(surface, self._fonts.heading.render(
-                _notes_from_bass(state), True, C.TEXT), cx, bottom + 10)
+                _notes_from_bass(state), True, C.TEXT), cx, bottom + px(10))
             if result == "wrong_inversion":
                 bass = state["target_notes"][state["inversion"]]
                 blit_centered(surface, self._fonts.body.render(
-                    f"Put {bass} in the bass", True, C.TEXT_DIM), cx, bottom + 8)
+                    f"Put {bass} in the bass", True, C.TEXT_DIM), cx, bottom + px(8))
 
         # ── Waiting for keys to be released ───────────────────────────────────
         if state["awaiting_release"]:
             blit_centered(surface, self._fonts.small.render(
-                "Release all keys for the next chord", True, C.TEXT_DIM), cx, piano_top - 28)
+                "Release all keys for the next chord", True, C.TEXT_DIM), cx, piano_top - px(28))
 
         # ── Piano ─────────────────────────────────────────────────────────────
         # After a mistake, unplayed chord tones light up blue to show the answer
@@ -163,7 +167,7 @@ class ChordLevelsScreen(Screen):
         draw_overlay(surface)
         y = blit_centered(surface, self._fonts.title.render(title, True, title_color), cx, H // 5)
         y = blit_centered(surface, self._fonts.body.render(_level_label(state), True, C.TEXT_DIM),
-                          cx, y + 24)
-        stats_bottom = blit_centered(surface, stats, cx, y + 40)
+                          cx, y + px(24))
+        stats_bottom = blit_centered(surface, stats, cx, y + px(40))
         blit_centered(surface, self._fonts.body.render(hint, True, C.TEXT_DIM), cx, H * 2 // 3)
         return stats_bottom

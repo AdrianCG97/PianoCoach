@@ -1,8 +1,21 @@
 import json
+import os
 from pathlib import Path
+from appenv import is_android
 
-# Save files live at the project root, next to main.py
-DATA_DIR = Path(__file__).resolve().parent.parent
+
+def data_dir() -> Path:
+    """Where save files live: the project root (next to main.py) on desktop, or the
+    app's private storage on Android, which survives app updates."""
+    if is_android():
+        path = Path(os.environ.get("ANDROID_PRIVATE") or os.environ["ANDROID_ARGUMENT"])
+    else:
+        path = Path(__file__).resolve().parent.parent
+    path.mkdir(parents=True, exist_ok=True)
+    return path
+
+
+DATA_DIR = data_dir()
 
 
 def read_json(path: Path) -> dict:

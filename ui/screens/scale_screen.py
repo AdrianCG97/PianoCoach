@@ -3,10 +3,11 @@ from exercises.scale_practice import ScalePractice
 from ui import colors as C
 from ui.fonts import Fonts
 from ui.piano_view import PianoView
+from ui.scale import px
 from ui.screens.base import Screen
-from ui.widgets import blit_centered
+from ui.widgets import BACK_H, blit_centered, draw_back_button, is_tap
 
-_BOX_W, _BOX_H, _BOX_GAP = 50, 44, 6
+_BOX_W, _BOX_H, _BOX_GAP = px(50), px(44), px(6)
 
 
 class ScaleScreen(Screen):
@@ -20,12 +21,13 @@ class ScaleScreen(Screen):
         self._exercise.start()
 
     def handle_event(self, event: pygame.event.Event) -> str | None:
-        if event.type == pygame.KEYDOWN:
-            if event.key == pygame.K_ESCAPE:
-                return "menu"
-            if event.key == pygame.K_SPACE:
-                if self._exercise.get_state()["result"] == "complete":
-                    self._exercise.start()
+        if self.tapped_back(event):
+            return "menu"
+        if event.type == pygame.KEYDOWN and event.key == pygame.K_ESCAPE:
+            return "menu"
+        next_pressed = event.type == pygame.KEYDOWN and event.key == pygame.K_SPACE
+        if (next_pressed or is_tap(event)) and self._exercise.get_state()["result"] == "complete":
+            self._exercise.start()
         return None
 
     def update(self, note_events) -> str | None:
@@ -40,7 +42,10 @@ class ScaleScreen(Screen):
 
         # ── Header ────────────────────────────────────────────────────────────
         header = self._fonts.body.render("Scale Practice", True, C.TEXT_DIM)
-        surface.blit(header, (20, 16))
+        surface.blit(header, (px(20), px(16)))
+
+        self._back_rect = draw_back_button(surface, self._fonts.body, px(12),
+                                           piano_top - BACK_H - px(8))
 
         if not state["scale"]:
             self._piano.render(surface)
@@ -58,10 +63,10 @@ class ScaleScreen(Screen):
         fb_y = piano_top * 3 // 4
         if result == "complete":
             bottom = blit_centered(surface, self._fonts.heading.render(
-                "✓  Complete!   Space → next scale", True, C.CORRECT), W // 2, fb_y)
+                "✓  Complete!   Tap or Space → next scale", True, C.CORRECT), W // 2, fb_y)
             blit_centered(surface, self._fonts.body.render(
                 f"{state['correct']} correct   ·   {state['errors']} errors", True, C.TEXT_DIM),
-                W // 2, bottom + 8)
+                W // 2, bottom + px(8))
         elif result == "wrong_note":
             blit_centered(surface, self._fonts.body.render(
                 "✗  Wrong note — try again", True, C.WRONG), W // 2, fb_y)
@@ -93,8 +98,8 @@ def _render_sequence(
             bg, tc = C.KEY_TARGET, (255, 255, 255)
         else:
             bg, tc = C.PANEL, C.TEXT_DIM
-        pygame.draw.rect(surface, bg, rect, border_radius=6)
-        pygame.draw.rect(surface, C.KEY_BORDER, rect, 1, border_radius=6)
+        pygame.draw.rect(surface, bg, rect, border_radius=px(6))
+        pygame.draw.rect(surface, C.KEY_BORDER, rect, px(1), border_radius=px(6))
         txt = fonts.body.render(name, True, tc)
         surface.blit(txt, txt.get_rect(center=rect.center))
 

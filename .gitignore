@@ -9,3 +9,5 @@ progress.json
 TODO.txt
 sheet_music/
 scores.json
+.buildozer/
+bin/

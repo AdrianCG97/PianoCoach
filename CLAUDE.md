@@ -63,6 +63,24 @@ UI (pygame)  →  exercises/  →  theory/  ←  midi/
 **`tools/`** — standalone scripts, not used by the app.
 - `generate_sheet_music.py` — writes sight-reading MIDI files for PianoBooster to `sheet_music/` (`python -m tools.generate_sheet_music [--variant N]`). Levels are defined in `LEVELS`; each lists its files as `(hand, key, beats)`. RH is MIDI channel 4, LH channel 3. Writes raw MIDI bytes (no `mido` dependency).
 
+## Android
+
+The same code runs on Android phones/tablets (piano via USB-OTG), packaged with Buildozer + python-for-android (`buildozer.spec`).
+
+```bash
+pip install buildozer            # also needs JDK 17; buildozer downloads the Android SDK/NDK
+buildozer android debug          # → bin/pianocoach-*.apk
+buildozer android deploy run logcat   # install on a USB-connected device and watch logs
+```
+
+- `appenv.is_android()` (checks `ANDROID_ARGUMENT`, set by python-for-android) is the single platform switch.
+- `midi.open_device()` picks the backend: `midi/device.py` (rtmidi, desktop) or `midi/android_device.py`, which polls `android/src/org/pianocoach/MidiBridge.java` via pyjnius. The Java helper exists because pyjnius can't subclass the abstract `MidiReceiver`. Never import `midi.device` directly or `rtmidi` gets loaded on Android.
+- Both backends expose `connected`, `list_ports()`, `connect(idx)`, `poll()`, `close()`. The app retries the connection every second while disconnected (hot-plug).
+- Layouts are designed in 1280×720 pixels. Wrap every length (sizes, gaps, font sizes, border widths) in `ui.scale.px()`. On Android the app draws at the screen's native resolution and `px` multiplies by `SCALE` (screen ÷ 1280×720, computed once at import), which keeps text sharp; on desktop `SCALE` is 1. The Back button arrives as `K_AC_BACK` and the app turns it into `K_ESCAPE`.
+- Fonts are bundled in `assets/fonts/` (GNU FreeSans) because Android has no system fonts pygame can find. Its fallback font lacks ✓ ✗ ‹ →.
+- Touch arrives as left mouse clicks. Every non-menu screen draws an on-screen Back button (`widgets.draw_back_button`, hit-tested by `Screen.tapped_back`), and any tap dismisses the game-over/complete overlays.
+- Save files go to `ANDROID_PRIVATE` on Android (`storage._json.data_dir`).
+
 ## Key conventions
 
 - Chord/scale detection is pitch-class-based (mod 12) — inversions and doubled notes are transparent.

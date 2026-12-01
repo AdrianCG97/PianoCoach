@@ -67,3 +67,18 @@ def test_pre_hands_progress_loads_as_right_hand(tmp_path):
     reloaded = Progress(path)
     assert reloaded.completed(0, "right") == {0, 1}
     assert reloaded.completed(0, "left") == {0}
+
+
+def test_data_dir_on_android_uses_private_storage(tmp_path, monkeypatch):
+    from storage._json import data_dir
+    monkeypatch.setenv("ANDROID_ARGUMENT", str(tmp_path / "app"))
+    monkeypatch.setenv("ANDROID_PRIVATE", str(tmp_path / "files"))
+    assert data_dir() == tmp_path / "files"
+    assert (tmp_path / "files").is_dir()
+
+
+def test_data_dir_on_desktop_is_project_root(monkeypatch):
+    from pathlib import Path
+    from storage._json import data_dir
+    monkeypatch.delenv("ANDROID_ARGUMENT", raising=False)
+    assert data_dir() == Path(__file__).resolve().parent.parent

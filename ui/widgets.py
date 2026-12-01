@@ -5,6 +5,7 @@ from collections.abc import Callable
 import pygame
 from theory.chords import Chord
 from ui import colors as C
+from ui.scale import px
 
 Color = tuple[int, int, int]
 
@@ -19,6 +20,26 @@ def blit_centered(surface: pygame.Surface, surf: pygame.Surface, cx: int, y: int
 def lerp_color(a: Color, b: Color, t: float) -> Color:
     return tuple(int(x + (y - x) * t) for x, y in zip(a, b))
 
+# ── Touch / mouse ─────────────────────────────────────────────────────────────
+
+BACK_W, BACK_H = px(130), px(56)   # big enough to hit with a finger on a phone
+
+
+def is_tap(event: pygame.event.Event) -> bool:
+    """A left click, or a touch (SDL turns touches into left clicks)."""
+    return event.type == pygame.MOUSEBUTTONDOWN and event.button == 1
+
+
+def draw_back_button(surface: pygame.Surface, font: pygame.font.Font,
+                     x: int, y: int) -> pygame.Rect:
+    """On-screen Back button for touch devices. Returns its rect for hit-testing."""
+    rect = pygame.Rect(x, y, BACK_W, BACK_H)
+    pygame.draw.rect(surface, C.BUTTON, rect, border_radius=px(8))
+    pygame.draw.rect(surface, C.KEY_BORDER, rect, px(1), border_radius=px(8))
+    text = font.render("‹  Back", True, C.TEXT_DIM)
+    surface.blit(text, text.get_rect(center=rect.center))
+    return rect
+
 # ── Pixel-art hearts ──────────────────────────────────────────────────────────
 
 _HEART_GRID = [
@@ -31,8 +52,8 @@ _HEART_GRID = [
     [0, 0, 0, 1, 1, 1, 0, 0, 0],
     [0, 0, 0, 0, 1, 0, 0, 0, 0],
 ]
-_PX        = 5   # screen pixels per heart "pixel"
-_HEART_GAP = 12
+_PX        = px(5)   # screen pixels per heart "pixel"
+_HEART_GAP = px(12)
 HEART_W    = len(_HEART_GRID[0]) * _PX
 HEART_H    = len(_HEART_GRID)    * _PX
 
@@ -59,13 +80,13 @@ def _timer_color(frac: float) -> Color:
 
 def draw_timer_bar(surface: pygame.Surface, cx: int, y: int, frac: float) -> None:
     """Rounded bar centred on cx that shrinks and shifts green → red as frac → 0."""
-    bar_w = min(surface.get_width() - 80, 500)
-    bar_h = 12
+    bar_w = min(surface.get_width() - px(80), px(500))
+    bar_h = px(12)
     bar_x = cx - bar_w // 2
-    pygame.draw.rect(surface, C.BUTTON, (bar_x, y, bar_w, bar_h), border_radius=6)
+    pygame.draw.rect(surface, C.BUTTON, (bar_x, y, bar_w, bar_h), border_radius=px(6))
     if frac > 0:
         fill_w = max(bar_h, int(bar_w * frac))
-        pygame.draw.rect(surface, _timer_color(frac), (bar_x, y, fill_w, bar_h), border_radius=6)
+        pygame.draw.rect(surface, _timer_color(frac), (bar_x, y, fill_w, bar_h), border_radius=px(6))
 
 # ── Overlays & effects ────────────────────────────────────────────────────────
 
@@ -81,7 +102,7 @@ class ScreenShake:
 
     def __init__(self, duration: float = 0.35, magnitude: int = 8) -> None:
         self._duration  = duration
-        self._magnitude = magnitude
+        self._magnitude = px(magnitude)
         self._end       = 0.0
 
     def trigger(self) -> None:

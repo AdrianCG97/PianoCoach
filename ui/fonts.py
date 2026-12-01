@@ -1,5 +1,11 @@
 import pygame
 from dataclasses import dataclass
+from pathlib import Path
+from ui.scale import px
+
+_FONT_DIR = Path(__file__).resolve().parent.parent / "assets" / "fonts"
+_REGULAR  = str(_FONT_DIR / "FreeSans.ttf")
+_BOLD     = str(_FONT_DIR / "FreeSansBold.ttf")
 
 
 @dataclass
@@ -11,11 +17,10 @@ class Fonts:
 
 
 def load_fonts() -> Fonts:
-    # SysFont falls back to the default font gracefully if the name isn't found
-    name = 'segoeui'
+    # Bundled fonts, so every platform has the same look and glyphs (✓ ✗ ‹ →)
     return Fonts(
-        title=pygame.font.SysFont(name, 54, bold=True),
-        heading=pygame.font.SysFont(name, 32, bold=True),
-        body=pygame.font.SysFont(name, 22),
-        small=pygame.font.SysFont(name, 16),
+        title=pygame.font.Font(_BOLD, px(54)),
+        heading=pygame.font.Font(_BOLD, px(32)),
+        body=pygame.font.Font(_REGULAR, px(22)),
+        small=pygame.font.Font(_REGULAR, px(16)),
     )
